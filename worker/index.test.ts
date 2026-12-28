@@ -5,6 +5,7 @@ const assets = vi.fn(async (_req: Request) => new Response("desktop"));
 const files: Record<string, string> = {
   "pilestredet/index.html": "<h1>før og etter</h1>",
   "pilestredet/img/a.jpg": "0123456789",
+  "pantry/index.html": "<h1>shelves</h1>",
 };
 const bucket = {
   get: vi.fn(async (key: string, opts?: { range?: Headers }) => {
@@ -38,6 +39,7 @@ const env = {
   ASSETS: { fetch: assets },
   PRIVATE: bucket,
   PILESTREDET_PASSWORD: "hemmelig",
+  PANTRY_PASSWORD: "hylle",
   TOUCHUP_SITE_KEY: "tsk_test",
 } as unknown as Env;
 let live: unknown[] = [];
@@ -191,6 +193,16 @@ describe("private pages", () => {
     expect(
       (await get("https://jona.no/pilestredet/nope.jpg", { headers: { cookie } })).status,
     ).toBe(404);
+  });
+
+  test("each page has its own password, and one outside Touchup is served as uploaded", async () => {
+    const open = (password: string) =>
+      get("https://jona.no/pantry/", { method: "POST", body: new URLSearchParams({ password }) });
+    expect((await open("hemmelig")).status).toBe(401);
+    const cookie = (await open("hylle")).headers.get("set-cookie")!.split(";")[0];
+    const page = await get("https://jona.no/pantry/", { headers: { cookie } });
+    expect([page.status, await page.text()]).toEqual([200, "<h1>shelves</h1>"]);
+    expect(touchupApi).not.toHaveBeenCalled();
   });
 
   test("the bare path gets its slash", async () => {

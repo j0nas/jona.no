@@ -32,6 +32,7 @@ export const PAGES: Record<string, PrivatePage> = {
         `<figcaption><span data-edit="${p.id}/cap" data-edit-kind="text">${esc(p.caption)}</span></figcaption></figure>`,
     },
   },
+  pantry: { password: "PANTRY_PASSWORD" },
 };
 
 const TOUCHUP = "https://touchup.jona.no";
