@@ -28,8 +28,9 @@ pnpm-debug.log*
 .wrangler
 worker-configuration.d.ts
 
-# Vite+ cache
+# Vite+ and Vitest caches
 .vite
+.vitest
 
 # Playwright test screenshots
 .playwright-mcp

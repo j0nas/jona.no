@@ -342,15 +342,13 @@ var Preprocessor = class {
     }
     this.skipNextNewLine = false;
     if (isSurrogate(cp)) cp = this._processSurrogate(cp);
-    if (
-      !(
-        this.handler.onParseError === null ||
-        (cp > 31 && cp < 127) ||
-        cp === CODE_POINTS.LINE_FEED ||
-        cp === CODE_POINTS.CARRIAGE_RETURN ||
-        (cp > 159 && cp < 64976)
-      )
-    )
+    if (!(
+      this.handler.onParseError === null ||
+      (cp > 31 && cp < 127) ||
+      cp === CODE_POINTS.LINE_FEED ||
+      cp === CODE_POINTS.CARRIAGE_RETURN ||
+      (cp > 159 && cp < 64976)
+    ))
       this._checkForProblematicCharacters(cp);
     return cp;
   }
