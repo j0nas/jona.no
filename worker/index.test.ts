@@ -23,6 +23,7 @@ const bucket = {
       json: async () => JSON.parse(files[key]),
     };
   }),
+  head: vi.fn(async (key: string) => (key in files ? { key } : null)),
   put: vi.fn(async (key: string, value: string) => {
     files[key] = value;
     return { key };
@@ -204,6 +205,17 @@ describe("private pages", () => {
     expect([page.status, await page.text()]).toEqual([200, "<h1>shelves</h1>"]);
     expect(page.headers.get("x-robots-tag")).toContain("noindex");
     expect(touchupApi).not.toHaveBeenCalled();
+  });
+
+  test("a folder inside a page gets its slash too", async () => {
+    files["pantry/vr/index.html"] = "<h1>headset</h1>";
+    const res = await get("https://jona.no/pantry/vr?x=1");
+    expect([res.status, res.headers.get("location")]).toEqual([
+      301,
+      "https://jona.no/pantry/vr/?x=1",
+    ]);
+    expect((await get("https://jona.no/pantry/nope")).status).toBe(404);
+    delete files["pantry/vr/index.html"];
   });
 
   test("the bare path gets its slash", async () => {

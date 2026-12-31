@@ -116,7 +116,13 @@ export async function privatePage(
     return edits.apply(req, res);
   }
   const obj = await env.PRIVATE.get(key, { onlyIf: req.headers, range: req.headers });
-  if (!obj) return text(404, "Finnes ikke.");
+  if (!obj) {
+    // A folder's address typed without its slash.
+    if (await env.PRIVATE.head(`${key}/index.html`)) {
+      return redirect(301, `${url.origin}${url.pathname}/${url.search}`);
+    }
+    return text(404, "Finnes ikke.");
+  }
   const headers = new Headers({
     "x-robots-tag": NOINDEX,
     "cache-control": "private, max-age=86400",
