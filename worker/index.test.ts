@@ -39,7 +39,6 @@ const env = {
   ASSETS: { fetch: assets },
   PRIVATE: bucket,
   PILESTREDET_PASSWORD: "hemmelig",
-  PANTRY_PASSWORD: "hylle",
   TOUCHUP_SITE_KEY: "tsk_test",
 } as unknown as Env;
 let live: unknown[] = [];
@@ -195,13 +194,15 @@ describe("private pages", () => {
     ).toBe(404);
   });
 
-  test("each page has its own password, and one outside Touchup is served as uploaded", async () => {
-    const open = (password: string) =>
-      get("https://jona.no/pantry/", { method: "POST", body: new URLSearchParams({ password }) });
-    expect((await open("hemmelig")).status).toBe(401);
-    const cookie = (await open("hylle")).headers.get("set-cookie")!.split(";")[0];
-    const page = await get("https://jona.no/pantry/", { headers: { cookie } });
+  test("each page has its own cookie", async () => {
+    const cookie = await cookieFor("hemmelig");
+    expect(cookie).toMatch(/^private-pilestredet=/);
+  });
+
+  test("a page without a password opens for anyone, unlisted, and as uploaded", async () => {
+    const page = await get("https://jona.no/pantry/");
     expect([page.status, await page.text()]).toEqual([200, "<h1>shelves</h1>"]);
+    expect(page.headers.get("x-robots-tag")).toContain("noindex");
     expect(touchupApi).not.toHaveBeenCalled();
   });
 

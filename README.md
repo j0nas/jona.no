@@ -94,7 +94,8 @@ Some pages are for a few people only, and this repo is public, so their content 
 here. A private page is a folder of static files in the `jona-private` R2 bucket under
 `<slug>/`, served at `/<slug>/` by the Worker (`worker/private.ts`) to whoever has its
 password. The password is a Worker secret; the correct one sets a year-long cookie scoped to
-the page. Every response under `/<slug>`, the password form included, carries
+the page. A page without a `password` in its entry is unlisted: anyone with the address can
+read it, and this public repo names the slug. Every response under `/<slug>`, the password form included, carries
 `X-Robots-Tag: noindex`.
 
 To add one: an entry in `PAGES` (`worker/private.ts`) naming its secret, the secret's name in

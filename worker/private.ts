@@ -3,14 +3,18 @@ import { esc, touchup, type AddedPhoto, type Touchup } from "./touchup/index.js"
 /**
  * Private pages: write-ups for a few people, kept out of this public repo. A page's files live in
  * the PRIVATE R2 bucket under "<slug>/" (uploaded from wherever the page is made, never committed
- * here) and are served at /<slug>/ to whoever has its password, a Worker secret. Every response
- * under /<slug> says noindex, the password form included. A page can take part in Touchup
+ * here) and are served at /<slug>/ to whoever has its password, a Worker secret, or to anyone with
+ * the address if it has none (unlisted). Every response under /<slug> says noindex, the password
+ * form included. A page can take part in Touchup
  * (`touchup`): its HTML carries Touchup's script tag, which does something only for a reviewer
  * with an invite link, and the edits reviewers have made are applied to it as it's served.
  */
 export interface PrivatePage {
-  /** The Worker secret holding the page's password (listed in wrangler.jsonc's `secrets`). */
-  password: Secret;
+  /**
+   * The Worker secret holding the page's password (listed in wrangler.jsonc's `secrets`). Left out,
+   * the page is open to anyone with the address.
+   */
+  password?: Secret;
   /**
    * The page is a Touchup project with the slug as its id. `renderPhoto` is the page's own markup
    * for a photo a reviewer added, which `block()` in the page's build.py makes for the others.
@@ -32,7 +36,7 @@ export const PAGES: Record<string, PrivatePage> = {
         `<figcaption><span data-edit="${p.id}/cap" data-edit-kind="text">${esc(p.caption)}</span></figcaption></figure>`,
     },
   },
-  pantry: { password: "PANTRY_PASSWORD" },
+  pantry: {},
 };
 
 const TOUCHUP = "https://touchup.jona.no";
@@ -72,28 +76,30 @@ export async function privatePage(
   // The page's relative URLs need the trailing slash.
   if (!rest) return redirect(301, `${url.origin}/${slug}/${url.search}`);
 
-  const password = env[page.password];
-  // An unset secret must not make the empty password (or "undefined") a valid one.
-  if (!password) return text(404, "Finnes ikke.");
-  const expected = await token(slug, password);
-  const cookie = `private-${slug}`;
-  const signedIn = same(readCookie(req, cookie), expected);
+  if (page.password) {
+    const password = env[page.password];
+    // An unset secret must not make the empty password (or "undefined") a valid one.
+    if (!password) return text(404, "Finnes ikke.");
+    const expected = await token(slug, password);
+    const cookie = `private-${slug}`;
+    const signedIn = same(readCookie(req, cookie), expected);
 
-  if (req.method === "POST") {
-    const tried = (await req.formData()).get("password");
-    if (typeof tried !== "string" || !same(await token(slug, tried), expected)) {
-      return form(401, true);
+    if (req.method === "POST") {
+      const tried = (await req.formData()).get("password");
+      if (typeof tried !== "string" || !same(await token(slug, tried), expected)) {
+        return form(401, true);
+      }
+      url.searchParams.delete(LOGIN);
+      const res = redirect(303, `${url.pathname}${url.search}`);
+      res.headers.set(
+        "set-cookie",
+        `${cookie}=${expected}; Path=/${slug}; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`,
+      );
+      return res;
     }
-    url.searchParams.delete(LOGIN);
-    const res = redirect(303, `${url.pathname}${url.search}`);
-    res.headers.set(
-      "set-cookie",
-      `${cookie}=${expected}; Path=/${slug}; Max-Age=31536000; HttpOnly; Secure; SameSite=Lax`,
-    );
-    return res;
+    if (!signedIn) return form(401, false);
+    if (url.searchParams.has(LOGIN)) return form(200, false);
   }
-  if (!signedIn) return form(401, false);
-  if (url.searchParams.has(LOGIN)) return form(200, false);
 
   const key = slug + (rest.endsWith("/") ? `${rest}index.html` : rest);
   if (key.endsWith(".html")) {
